@@ -1,0 +1,18 @@
+{
+  "source": {
+    "type": "git",
+    "location": "https://github.com/sindresorhus/pretty-bytes",
+    "ref": "a35ed21bb4169c0bf40942ffa2987a06b8cd2854",
+    "files": {
+      "readme": "readme.md",
+      "entry": "package.json",
+      "core": "index.js",
+      "tests": "test.js"
+    }
+  },
+  "output": "./pretty-bytes-wiki",
+  "language": "日本語",
+  "model": {
+    "provider": "codex"
+  }
+}

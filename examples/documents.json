@@ -1,0 +1,6 @@
+{
+  "source": {"type": "docs", "location": "./camera-notes"},
+  "output": "./camera-notes-wiki",
+  "language": "日本語",
+  "model": {"provider": "codex"}
+}
