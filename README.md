@@ -1,4 +1,4 @@
-# Repo Docs to Wiki CLI
+# Wiki from Repo CLI
 
 Gitリポジトリや文書フォルダから、出典付きのMarkdown Wikiを作るCLIです。コードの場合はコミットを一つに固定し、README・起動の入口・主要処理・テストを根拠に「何を入力し、どこを通り、何が出るか」を1ページにまとめます。生成後は端末から質問でき、残したい回答をその版のWikiに追加できます。
 
@@ -9,14 +9,14 @@ Gitリポジトリや文書フォルダから、出典付きのMarkdown Wikiを�
 macOSまたはLinuxで、Python 3.9以上、Git、ログイン済みのCodex CLIを使います。Pythonの実行時依存パッケージはありません。Codexバックエンドは `codex-cli 0.173.0-alpha.4.1` で動作確認しています。別のモデルを使う場合は下のOpenAI互換API設定を参照してください。
 
 ```sh
-git clone https://github.com/yoshimasa1700/repo-docs-to-wiki-cli.git
-cd repo-docs-to-wiki-cli
+git clone https://github.com/yoshimasa1700/wiki-from-repo-cli.git
+cd wiki-from-repo-cli
 python3 -m venv .venv
 . .venv/bin/activate
 python3 -m pip install .
-repo-docs-to-wiki -c examples/pretty-bytes.json build
-repo-docs-to-wiki -c examples/pretty-bytes.json ask --save "prettyBytes(1337) の戻り値は何ですか？"
-repo-docs-to-wiki -c examples/pretty-bytes.json lint
+wiki-from-repo -c examples/pretty-bytes.json build
+wiki-from-repo -c examples/pretty-bytes.json ask --save "prettyBytes(1337) の戻り値は何ですか？"
+wiki-from-repo -c examples/pretty-bytes.json lint
 ```
 
 `build` が表示する `index.md` をMarkdownビューアで開いてください。入力例は、バイト数を読みやすい文字列に変換する小規模なJavaScriptライブラリ [pretty-bytes v7.2.0](https://github.com/sindresorhus/pretty-bytes/tree/a35ed21bb4169c0bf40942ffa2987a06b8cd2854) です。実装、README、テストへ同じコミットの行リンクをたどれます。[上流のMITライセンス](https://github.com/sindresorhus/pretty-bytes/blob/a35ed21bb4169c0bf40942ffa2987a06b8cd2854/license)
@@ -24,10 +24,10 @@ repo-docs-to-wiki -c examples/pretty-bytes.json lint
 `ask` の質問を省くと対話モードになります。各質問は独立して扱います。`--save` を付けた場合は出典のある回答をファイルに残し、目次にも追加します。`/quit` または Ctrl-D で終了します。
 
 ```sh
-repo-docs-to-wiki -c examples/pretty-bytes.json ask
+wiki-from-repo -c examples/pretty-bytes.json ask
 ```
 
-リポジトリ直下では、インストールを省いて `python3 -m wikiledger` でも同じ操作ができます。以前のコマンド名 `wiki-ledger` も使えます。
+リポジトリ直下では、インストールを省いて `python3 -m wikiledger` でも同じ操作ができます。旧コマンドの `repo-docs-to-wiki` と `wiki-ledger` も互換用に使えます。
 
 ## 自分の原資料を指定する
 
@@ -38,8 +38,8 @@ repo-docs-to-wiki -c examples/pretty-bytes.json ask
 **文書のグループ。** [文書用の設定例](examples/documents.json)では `source.type` を `docs`、`source.location` をフォルダにします。Markdown、テキスト、reStructuredText、AsciiDoc、Org等を再帰的に集め、選んだファイル名と内容のハッシュを版として使います。明示指定なら他のUTF-8テキストも扱えます。入力元と出力先は別々のディレクトリにします。相対パスは設定ファイルを基準に解決します。
 
 ```sh
-repo-docs-to-wiki -c examples/documents.json build
-repo-docs-to-wiki -c examples/documents.json ask "撮影距離は何mですか？"
+wiki-from-repo -c examples/documents.json build
+wiki-from-repo -c examples/documents.json ask "撮影距離は何mですか？"
 ```
 
 ## Wikiの更新と質問

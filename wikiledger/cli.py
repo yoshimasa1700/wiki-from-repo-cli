@@ -41,7 +41,7 @@ def show_answer(config, base, root, question, save):
 
 
 def main(argv=None):
-    parser = argparse.ArgumentParser(prog="repo-docs-to-wiki", description="原資料から出典付きのMarkdown Wikiを作る")
+    parser = argparse.ArgumentParser(prog="wiki-from-repo", description="原資料から出典付きのMarkdown Wikiを作る")
     parser.add_argument("-c", "--config", type=Path, default=Path("wiki.json"), help="JSON設定ファイル")
     commands = parser.add_subparsers(dest="action", required=True)
     build = commands.add_parser("build", help="原資料を取り込み、概要と目次を生成")
