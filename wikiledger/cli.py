@@ -66,6 +66,8 @@ def show_answer(config, base, root, question, save):
         print(f"Q&A: {path}", file=sys.stderr)
     elif save:
         print("出典を特定できなかったため、Q&Aへの保存を保留しました。", file=sys.stderr)
+    else:
+        print("この回答は未保存です。Wikiに残すには ask --save で質問してください。", file=sys.stderr)
 
 
 def main(argv=None):

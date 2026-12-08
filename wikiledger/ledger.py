@@ -200,10 +200,31 @@ def write_index(root, key, manifest):
              f"- [概要](wiki/{key}/overview.md)", f"- [原資料](raw/{key}/files/)",
              "- [運用ルール](SCHEMA.md)", "- [更新履歴](log.md)"]
     saved = sorted((version / "qa").glob("*.md"))
-    if saved:
+    questions = [(question_name(page), page.name) for page in saved]
+    if questions:
         lines += ["", "## この版のQ&A", ""]
-        for page in saved:
-            lines.append(f"- [{question_name(page)}](wiki/{key}/qa/{page.name})")
+        lines.extend(f"- [{title}](wiki/{key}/qa/{name})" for title, name in questions)
+
+    overview = version / "overview.md"
+    original = overview.read_text(encoding="utf-8")
+    start = "<!-- wiki-ledger-qa:start -->"
+    end = "<!-- wiki-ledger-qa:end -->"
+    section = ""
+    if questions:
+        links = [f"- [{title}](qa/{name})" for title, name in questions]
+        section = "\n".join([start, "## この版のQ&A", "", *links, end])
+    before, marker, rest = original.partition(start)
+    if marker:
+        _, closing, after = rest.partition(end)
+        if not closing:
+            raise ValueError("概要のQ&A欄の終了マーカーが見つかりません。")
+        updated = before + section + after
+    elif section:
+        updated = original + ("\n" if original.endswith("\n") else "\n\n") + section + "\n"
+    else:
+        updated = original
+    if updated != original:
+        atomic_text(overview, updated)
     atomic_text(root / "index.md", "\n".join(lines) + "\n")
 
 

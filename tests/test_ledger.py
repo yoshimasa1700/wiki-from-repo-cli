@@ -2,7 +2,7 @@ import io
 import json
 import tempfile
 import unittest
-from contextlib import redirect_stdout
+from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from unittest.mock import patch
 
@@ -49,10 +49,15 @@ class LedgerTest(unittest.TestCase):
             self.assertEqual(llm.call_count, 1)
             first, page = self.ask()
             self.assertIn("撮影距離は2 m", first)
+            overview.write_text(overview.read_text() + "\n手書きのメモ\n")
             self.assertEqual(self.ask()[1], page)
+            self.assertEqual(overview.read_text().count(f"[撮影距離は？](qa/{page.name})"), 1)
+            self.assertTrue(overview.read_text().endswith("手書きのメモ\n"))
             self.assertEqual(llm.call_count, 2)
             self.file.write_text("改訂後の撮影距離は3 m。\n")
-            self.build()
+            revised = self.build()
+            self.assertNotIn("この版のQ&A", revised.read_text())
+            self.assertNotIn(page.name, revised.read_text())
             self.assertNotEqual(ledger.current(self.root), first_key)
             self.assertNotIn(page.name, (self.root / "index.md").read_text())
             self.assertTrue(page.exists())
@@ -86,8 +91,10 @@ class LedgerTest(unittest.TestCase):
         with patch.object(model, "synthesize", side_effect=self.respond):
             overview = self.build()
             output = io.StringIO()
-            with redirect_stdout(output):
+            status = io.StringIO()
+            with redirect_stdout(output), redirect_stderr(status):
                 self.assertEqual(cli.main(cmd + ["ask", "距離は？"]), 0)
+            self.assertIn("未保存", status.getvalue())
             self.assertIn(self.root.resolve().as_uri() + "/raw/", output.getvalue())
             self.assertNotIn("../../../raw/", output.getvalue())
         unknown = [{"heading": "未確認", "text": model.UNKNOWN, "citations": []}]

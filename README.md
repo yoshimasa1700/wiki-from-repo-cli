@@ -26,7 +26,7 @@ wiki-from-repo -c examples/pretty-bytes.json lint
 
 `build` が表示する `index.md` をMarkdownビューアで開いてください。入力例は、バイト数を読みやすい文字列に変換する小規模なJavaScriptライブラリ [pretty-bytes v7.2.0](https://github.com/sindresorhus/pretty-bytes/tree/a35ed21bb4169c0bf40942ffa2987a06b8cd2854) です。実装、README、テストへ同じコミットの行リンクをたどれます。[上流のMITライセンス](https://github.com/sindresorhus/pretty-bytes/blob/a35ed21bb4169c0bf40942ffa2987a06b8cd2854/license)
 
-`ask` の質問を省くと対話モードになります。各質問は独立して扱います。`--save` を付けた場合は出典のある回答をファイルに残し、目次にも追加します。`/quit` または Ctrl-D で終了します。
+`ask` の質問を省くと対話モードになります。各質問は独立して扱います。`--save` を付けた場合は出典のある回答をファイルに残し、目次と現行版の概要末尾の「この版のQ&A」から開けます。`/quit` または Ctrl-D で終了します。
 
 ```sh
 wiki-from-repo -c examples/pretty-bytes.json ask
