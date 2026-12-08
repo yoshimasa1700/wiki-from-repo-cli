@@ -1,0 +1,20 @@
+{
+  "source": {
+    "type": "git",
+    "location": "https://github.com/sindresorhus/p-limit",
+    "ref": "a8a6fbec4e0e866d6d779b10889bb4f5567e70eb",
+    "files": {
+      "readme": "readme.md",
+      "entry": "package.json",
+      "core": "index.js",
+      "tests": "test.js"
+    }
+  },
+  "output": "./p-limit-wiki",
+  "language": "日本語",
+  "model": {
+    "provider": "claude",
+    "name": "sonnet",
+    "timeout": 180
+  }
+}

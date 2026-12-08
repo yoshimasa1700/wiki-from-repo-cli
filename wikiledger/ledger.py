@@ -139,6 +139,18 @@ def md_label(text):
     return re.sub(r"([\\\[\]<>])", r"\\\1", str(text).replace("\n", " "))
 
 
+def md_body(text):
+    text = text.replace("\n", " ")
+    # A code span closes at a run of exactly as many backticks as opened it.
+    pieces = []
+    end = 0
+    for span in re.finditer(r"(?<!`)(`+)(?!`).*?(?<!`)\1(?!`)", text):
+        pieces.extend((md_label(text[end:span.start()]), span[0]))
+        end = span.end()
+    pieces.append(md_label(text[end:]))
+    return "".join(pieces)
+
+
 def cite(file, snippet, prefix, key):
     path = file["path"]
     start, end = snippet["start"], snippet["end"]
@@ -156,7 +168,7 @@ def render(sections, snippets, files, prefix, key):
         for ref in section["citations"]:
             s = by_id[ref]
             refs.append(cite(by_path[s["path"]], s, prefix, key))
-        body = md_label(section["text"])
+        body = md_body(section["text"])
         if refs:
             body += "\n\n" + " · ".join(dict.fromkeys(refs))
         blocks.append(f"## {md_label(section['heading'])}\n\n{body}")

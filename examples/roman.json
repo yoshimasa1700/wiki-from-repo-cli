@@ -1,0 +1,20 @@
+{
+  "source": {
+    "type": "git",
+    "location": "https://github.com/zopefoundation/roman",
+    "ref": "6c0a134c091df4b63fc60c7e720fe1fb645f521d",
+    "files": {
+      "readme": "README.rst",
+      "entry": "pyproject.toml",
+      "core": "src/roman/__init__.py",
+      "tests": "src/tests.py"
+    }
+  },
+  "output": "./roman-wiki",
+  "language": "日本語",
+  "model": {
+    "provider": "claude",
+    "name": "sonnet",
+    "timeout": 180
+  }
+}

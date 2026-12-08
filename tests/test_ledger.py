@@ -30,6 +30,16 @@ class LedgerTest(unittest.TestCase):
     def ask(self, save=True):
         return ledger.ask(self.cfg, self.base, self.root, "撮影距離は？", save=save)
 
+    def test_render_preserves_literals_inside_inline_code_only(self):
+        body = r"Use `\x2d` and `\\x2d` or ``[a`b]\path``. Read [x]<y>\z. Unmatched `[x]."
+        expected = r"Use `\x2d` and `\\x2d` or ``[a`b]\path``. Read \[x\]\<y\>\\z. Unmatched `\[x\]."
+        path = "example[1].md"
+        section = {"heading": "Example", "text": body, "citations": ["s1"]}
+        snippet = {"id": "s1", "path": path, "start": 1, "end": 1}
+        result = ledger.render([section], [snippet], [{"path": path}], "", "key")
+        self.assertIn(expected, result)
+        self.assertIn(r"[example\[1\].md L1–1](raw/key/files/example%5B1%5D.md#L1)", result)
+
     def test_revision_switch_keeps_old_qa_and_reuses_current_overview(self):
         with patch.object(model, "synthesize", side_effect=self.respond) as llm:
             overview = self.build()

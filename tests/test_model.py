@@ -118,3 +118,74 @@ class ModelTests(unittest.TestCase):
         with patch.object(model.subprocess, "run", side_effect=subprocess.TimeoutExpired(["codex"], 1)):
             with self.assertRaisesRegex(model.ModelError, "タイムアウト"):
                 model.synthesize({"timeout": 1}, "overview", EVIDENCE)
+
+    def test_claude_reads_structured_output_with_isolated_native_login(self):
+        answer = {"type": "result", "subtype": "success", "is_error": False,
+                  "structured_output": response(), "result": "unstructured summary to ignore"}
+        def fake_cli(command, **call):
+            self.assertEqual(command[0], "claude")
+            self.assertIn("--no-session-persistence", command)
+            self.assertIn("--strict-mcp-config", command)
+            self.assertIn("--safe-mode", command)
+            self.assertNotIn("--bare", command)
+            self.assertEqual(command[command.index("--tools") + 1], "")
+            self.assertEqual(command[command.index("--permission-prompts") + 1], "none")
+            self.assertEqual(command[command.index("--permission-mode") + 1], "dontAsk")
+            self.assertNotIn("--dangerously-skip-permissions", command)
+            self.assertEqual(command[command.index("--model") + 1], "sonnet")
+            self.assertEqual(json.loads(command[command.index("--json-schema") + 1]),
+                             model._SCHEMA)
+            data = json.loads(call["input"])
+            self.assertEqual(data["question"], "秘密の質問")
+            self.assertNotIn("秘密の質問", " ".join(command))
+            self.assertEqual(data["snippets"], EVIDENCE)
+            self.assertEqual(data["wiki"], "旧版の記述")
+            self.assertEqual(list(Path(call["cwd"]).iterdir()), [])
+            call["stdout"].write(json.dumps(answer).encode())
+            return subprocess.CompletedProcess(command, 0)
+
+        config = {"backend": "claude", "model": "sonnet"}
+        with patch.object(model.subprocess, "run", side_effect=fake_cli):
+            sections = model.synthesize(config, "ask", EVIDENCE, "秘密の質問", "旧版の記述")
+        self.assertEqual(sections, response()["paragraphs"])
+
+    def test_claude_text_result_and_validation_of_unknown_ids(self):
+        for field, content, valid in [
+            ("result", json.dumps(response()), True),
+            ("structured_output", response(citations=["S2"]), False),
+            ("result", json.dumps(response(citations=["S2"])), False),
+            ("result", "plain text without structured data", False),
+        ]:
+            envelope = {"type": "result", "subtype": "success", "is_error": False, field: content}
+            def fake_cli(command, **call):
+                call["stdout"].write(json.dumps(envelope).encode())
+                return subprocess.CompletedProcess(command, 0)
+            with self.subTest(field=field, valid=valid), patch.object(model.subprocess, "run", side_effect=fake_cli):
+                if valid:
+                    sections = model.synthesize({"backend": "claude"}, "overview", EVIDENCE)
+                    self.assertEqual(sections, response()["paragraphs"])
+                else:
+                    with self.assertRaises(model.ModelError):
+                        model.synthesize({"backend": "claude"}, "overview", EVIDENCE)
+
+    def test_claude_failure_envelopes_and_exit_errors_are_private(self):
+        for code, output in [
+            (1, b"authentication failed: secret-demo"),
+            (0, b'{"type":"result","subtype":"error_during_execution","errors":["secret-demo"]}'),
+            (0, b'{"type":"result","subtype":"success","is_error":true,"result":"secret-demo"}'),
+            (0, b"invalid output secret-demo"),
+        ]:
+            def fake_cli(command, **call):
+                call["stdout"].write(output)
+                return subprocess.CompletedProcess(command, code)
+            with self.subTest(code=code, body=output), patch.object(model.subprocess, "run", side_effect=fake_cli):
+                with self.assertRaises(model.ModelError) as caught:
+                    model.synthesize({"backend": "claude"}, "overview", EVIDENCE)
+                self.assertNotIn("secret-demo", str(caught.exception))
+
+    def test_claude_not_found_and_timeout(self):
+        for exc, message in [(FileNotFoundError(), "PATH"),
+                             (subprocess.TimeoutExpired(["claude"], 1), "タイムアウト")]:
+            with self.subTest(exc=exc), patch.object(model.subprocess, "run", side_effect=exc):
+                with self.assertRaisesRegex(model.ModelError, message):
+                    model.synthesize({"backend": "claude", "timeout": 1}, "overview", EVIDENCE)

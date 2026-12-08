@@ -1,0 +1,20 @@
+{
+  "source": {
+    "type": "git",
+    "location": "https://github.com/sindresorhus/escape-string-regexp",
+    "ref": "a7f7dabaf336bda98d2166848af15d9168b10bcf",
+    "files": {
+      "readme": "readme.md",
+      "entry": "package.json",
+      "core": "index.js",
+      "tests": "test.js"
+    }
+  },
+  "output": "./escape-string-regexp-wiki",
+  "language": "日本語",
+  "model": {
+    "provider": "claude",
+    "name": "sonnet",
+    "timeout": 180
+  }
+}

@@ -6,7 +6,7 @@ Gitリポジトリや文書フォルダから、出典付きのMarkdown Wikiを�
 
 ## まず試す
 
-macOSまたはLinuxで、Python 3.9以上、Git、ログイン済みのCodex CLIを使います。Pythonの実行時依存パッケージはありません。Codexバックエンドは `codex-cli 0.173.0-alpha.4.1` で動作確認しています。別のモデルを使う場合は下のOpenAI互換API設定を参照してください。
+macOSまたはLinuxで、Python 3.9以上とGitを使います。以下の `pretty-bytes` 例はログイン済みのCodex CLIを使います。Claudeを使う場合は同じ手順でCLIをインストールし、[Claudeのサンプル](#claude-samples)へ進んでください。Pythonの実行時依存パッケージはありません。
 
 ```sh
 git clone https://github.com/yoshimasa1700/wiki-from-repo-cli.git
@@ -14,6 +14,11 @@ cd wiki-from-repo-cli
 python3 -m venv .venv
 . .venv/bin/activate
 python3 -m pip install .
+```
+
+Codexを使う場合の実行例です。
+
+```sh
 wiki-from-repo -c examples/pretty-bytes.json build
 wiki-from-repo -c examples/pretty-bytes.json ask --save "prettyBytes(1337) の戻り値は何ですか？"
 wiki-from-repo -c examples/pretty-bytes.json lint
@@ -28,6 +33,30 @@ wiki-from-repo -c examples/pretty-bytes.json ask
 ```
 
 リポジトリ直下では、インストールを省いて `python3 -m wikiledger` でも同じ操作ができます。旧コマンドの `repo-docs-to-wiki` と `wiki-ledger` も互換用に使えます。
+
+<a id="claude-samples"></a>
+## Claudeで小規模なOSSを試す
+
+3件の設定はClaude Codeの `sonnet` を指定しています。Claude CodeをまだインストールしていないMacでは `brew install --cask claude-code` を実行します。リポジトリ直下で仮想環境を有効にし、初回は `claude auth login`、ログイン済みなら `claude auth status` で確認してください。既存のチェックアウトを更新した場合は、`git pull --ff-only` の後に `python3 -m pip install .` をもう一度実行すると、新しいバックエンドが使えます。以下の3件はClaude Code 2.1.325で動作確認しています。[Claude Codeのセットアップ](https://code.claude.com/docs/en/setup) · [ログインと利用できるアカウント](https://code.claude.com/docs/en/authentication)
+
+| サンプル | 試せること | 設定と生成済みWiki |
+| --- | --- | --- |
+| escape-string-regexp（JavaScript） | 11行の実装で特殊文字の変換を追う | [設定](examples/escape-string-regexp.json) · [概要](examples/output/escape-string-regexp/overview.md) · [回答](examples/output/escape-string-regexp/qa.md) |
+| roman（Python） | CLIの入口から整数をローマ数字に変換する関数までたどる | [設定](examples/roman.json) · [概要](examples/output/roman/overview.md) · [回答](examples/output/roman/qa.md) |
+| p-limit（JavaScript） | 非同期処理の実行中と待機中で挙動がどう変わるか確かめる | [設定](examples/p-limit.json) · [概要](examples/output/p-limit/overview.md) · [回答](examples/output/p-limit/qa.md) |
+
+表の「概要」は前回Codexで生成したMarkdown、「回答」は今回同じコミットの原資料からClaude Sonnetで生成したQ&Aです。以下の `build` はClaudeで概要を生成し、`examples/<サンプル名>-wiki/index.md` から読めます。`ask --save` は根拠のある回答をそのWikiに保存します。
+
+```sh
+wiki-from-repo -c examples/escape-string-regexp.json build
+wiki-from-repo -c examples/escape-string-regexp.json ask --save 'foo - bar のハイフンは、実際の返り値では何文字になりますか？ その文字を順に教えてください。'
+
+wiki-from-repo -c examples/roman.json build
+wiki-from-repo -c examples/roman.json ask --save 'roman コマンドで整数 4 を渡すと、どの関数を通って何が出力されますか？'
+
+wiki-from-repo -c examples/p-limit.json build
+wiki-from-repo -c examples/p-limit.json ask --save 'concurrency: 1、rejectOnClear: true で1件実行中・2件待機中に clearQueue() を呼ぶと、それぞれどうなりますか？'
+```
 
 ## 自分の原資料を指定する
 
@@ -61,7 +90,7 @@ wiki-from-repo -c examples/documents.json ask "撮影距離は何mですか？"
 
 ## モデル設定と規模の目安
 
-既定は `"model": {"provider": "codex"}` です。モデルに送る内容は編集ルール、質問、選んだ原資料の抜粋、必要に応じて生成済みWikiの一部です。社内資料などでは、その内容を扱えるモデルを設定してください。JSON応答に対応するOpenAI互換サーバーの設定例です。
+既定は `"model": {"provider": "codex"}` です。Claude Codeを使う場合は設定ファイルに `"model": {"provider": "claude", "name": "sonnet", "timeout": 180}` を指定します。モデルに送る内容は編集ルール、質問、選んだ原資料の抜粋、必要に応じて生成済みWikiの一部です。社内資料などでは、その内容を扱えるモデルを設定してください。JSON応答に対応するOpenAI互換サーバーの設定例です。
 
 ```json
 {
