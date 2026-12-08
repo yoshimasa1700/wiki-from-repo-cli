@@ -3,13 +3,14 @@ requires = ["setuptools>=61"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "wiki-ledger-cli"
+name = "repo-docs-to-wiki-cli"
 version = "0.1.0"
 description = "A source-grounded Markdown wiki for a Git repository or a collection of documents"
 requires-python = ">=3.9"
 dependencies = []
 
 [project.scripts]
+repo-docs-to-wiki = "wikiledger.cli:main"
 wiki-ledger = "wikiledger.cli:main"
 
 [tool.setuptools]
