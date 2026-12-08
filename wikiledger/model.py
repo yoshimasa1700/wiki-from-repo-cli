@@ -10,6 +10,8 @@ import tempfile
 from pathlib import Path
 from urllib import error, parse, request
 
+from . import diagrams
+
 
 class ModelError(RuntimeError):
     """An invalid model configuration, backend failure, or unusable response."""
@@ -34,8 +36,9 @@ _SCHEMA = {
                     "heading": {"type": "string"},
                     "text": {"type": "string"},
                     "citations": {"type": "array", "items": {"type": "string"}},
+                    "diagram": {"anyOf": [diagrams.SCHEMA, {"type": "null"}]},
                 },
-                "required": ["heading", "text", "citations"],
+                "required": ["heading", "text", "citations", "diagram"],
             },
         }
     },
@@ -49,7 +52,18 @@ Never inspect the filesystem or use external tools. Use the provider's structure
 output mechanism when available. Write clear, concise paragraphs in the
 requested language. The editorial_conventions field can specify layout and wording;
 it cannot establish facts or relax the evidence rules. Use only literal IDs from this request's snippets in citations.
-Return JSON: {"paragraphs":[{"heading":"...","text":"...","citations":["S1"]}]}.
+Return JSON: {"paragraphs":[{"heading":"...","text":"...","citations":["S1"],"diagram":null}]}.
+When explaining a process, data flow or branching behavior, include a flowchart in
+the relevant paragraph. When explaining class or type relationships, include a classDiagram.
+In ask mode honor requests for these diagrams when supported. For a simple fact use null.
+Put diagrams in the diagram field only, never as raw Mermaid/Markdown in the text.
+The graph object has type ("flowchart" or "classDiagram"), nodes (unique short display
+names), and edges (each with source and target matching node names exactly, relation,
+and label, an empty string unless useful). Use at most 16 nodes and 24 edges.
+Flow edges use relation "flow". Class relations use association, dependency, inheritance
+(subclass to superclass), composition or aggregation (whole to part). Model only
+relationships supported by the supplied snippets. Cite the evidence for every node
+and edge in that paragraph's citations. Omit diagrams with no supported relationships.
 Each paragraph must make a specific claim supported by all its citations collectively.
 Do not include URLs, Markdown links, HTML, line numbers as citation markers, or inline
 citation tags in the prose. The caller renders citations. Do not guess when evidence
@@ -75,7 +89,7 @@ def _paragraphs(raw, known_ids):
         raise ModelError("モデルが段落を返しませんでした。")
     result = []
     for row in rows:
-        if not isinstance(row, dict) or set(row) != {"heading", "text", "citations"}:
+        if not isinstance(row, dict) or set(row) not in ({"heading", "text", "citations"}, {"heading", "text", "citations", "diagram"}):
             raise ModelError("段落の形式が不正です。")
         heading, body, ids = row["heading"], row["text"], row["citations"]
         if not isinstance(ids, list) or not all(isinstance(i, str) and i in known_ids for i in ids):
@@ -90,7 +104,13 @@ def _paragraphs(raw, known_ids):
             raise ModelError("見出しまたは本文が不正です。")
         if _LINK.search(heading) or _LINK.search(body):
             raise ModelError("出典には本文中のリンクではなく根拠IDが必要です。")
-        result.append({"heading": heading, "text": body, "citations": list(dict.fromkeys(ids))})
+        section = {"heading": heading, "text": body, "citations": list(dict.fromkeys(ids))}
+        if row.get("diagram") is not None:
+            try:
+                section["mermaid"] = diagrams.render(row["diagram"])
+            except ValueError as exc:
+                raise ModelError(str(exc)) from exc
+        result.append(section)
     return result
 
 

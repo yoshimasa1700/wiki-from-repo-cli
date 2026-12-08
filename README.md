@@ -101,6 +101,19 @@ wiki-from-repo -c examples/documents.json ask "撮影距離は何mですか？"
 - **質問する。** `ask` は最後にビルドした版を読みます。その版の概要・関連する保存済みQ&Aを手掛かりに、原資料から選んだ抜粋をモデルに渡します。根拠を特定できなければ「未確認」と返し、その回答だけではQ&Aを保存しません。同じ質問を同じ設定ですでに保存していれば再利用します。
 - **点検する。** `lint` は現行版の原資料ハッシュ、概要・Q&Aへの目次リンク、生成したソースリンクのパスと行範囲をローカルで検査します。文章の主張が引用内容から言えるかは、リンク先で確認してください。
 
+## Mermaidで処理や型の関係を読む
+
+[AprilTag v3.4.5のフローチャートとクラス図](examples/output/apriltag/diagrams.md)
+
+概要（`build`）と質問への回答（`ask`）は、処理順・分岐を説明するときにはフローチャート、クラスや構造体の関係を説明するときにはクラス図をMarkdownに埋め込みます。図の下の出典リンクで、矢印の意味を原資料と照合できます。単純な値など、文章だけで十分な質問には図を省きます。
+
+```sh
+wiki-from-repo -c examples/p-limit.json build
+wiki-from-repo -c examples/p-limit.json ask --save 'タスクの受付から実行・完了までをフローチャートで示してください。'
+```
+
+GitHubやMermaid対応のMarkdownプレビューでファイルを開くと図が表示されます。端末ではそのまま `mermaid` コードブロックを読めます。Wikiを生成する側にNode.jsやMermaid CLIを追加する必要はありません。[GitHubでの図の表示](https://docs.github.com/en/get-started/writing-on-github/working-with-advanced-formatting/creating-diagrams)
+
 ## モデル設定と規模の目安
 
 既定は `"model": {"provider": "codex"}` です。Claude Codeを使う場合は設定ファイルに `"model": {"provider": "claude", "name": "sonnet", "timeout": 180}` を指定します。モデルに送る内容は編集ルール、質問、選んだ原資料の抜粋、必要に応じて生成済みWikiの一部です。社内資料などでは、その内容を扱えるモデルを設定してください。JSON応答に対応するOpenAI互換サーバーの設定例です。

@@ -1,0 +1,27 @@
+{
+  "source": {
+    "type": "git",
+    "location": "https://github.com/AprilRobotics/apriltag",
+    "ref": "94be783968e5091bcc9972c72c84fd63efce2935",
+    "files": {
+      "readme": "README.md",
+      "entry": "example/apriltag_demo.c",
+      "core": [
+        "apriltag.c",
+        "apriltag.h",
+        "apriltag_quad_thresh.c"
+      ],
+      "tests": [
+        "test/test_detection.c",
+        "test/CMakeLists.txt"
+      ]
+    }
+  },
+  "output": "./apriltag-wiki",
+  "language": "日本語",
+  "model": {
+    "provider": "claude",
+    "name": "sonnet",
+    "timeout": 180
+  }
+}

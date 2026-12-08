@@ -169,6 +169,8 @@ def render(sections, snippets, files, prefix, key):
             s = by_id[ref]
             refs.append(cite(by_path[s["path"]], s, prefix, key))
         body = md_body(section["text"])
+        if section.get("mermaid") and refs:
+            body += "\n\n```mermaid\n" + section["mermaid"] + "\n```"
         if refs:
             body += "\n\n" + " · ".join(dict.fromkeys(refs))
         blocks.append(f"## {md_label(section['heading'])}\n\n{body}")
@@ -234,7 +236,7 @@ def model_options(config, root):
 
 
 def settings_id(config, root):
-    return digest(packed([config.get("model", {}), config.get("language", "日本語"),
+    return digest(packed(["mermaid-v1", config.get("model", {}), config.get("language", "日本語"),
                           (root / "SCHEMA.md").read_text(encoding="utf-8")]))
 
 
