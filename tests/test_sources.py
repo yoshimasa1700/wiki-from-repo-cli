@@ -1,12 +1,15 @@
 """Source selection, immutable revisions and repeatable collections."""
+import io
+import json
 import os
 import subprocess
 import tempfile
 import unittest
+from contextlib import redirect_stdout
 from pathlib import Path
 from unittest.mock import patch
 
-from wikiledger import sources
+from wikiledger import cli, sources
 
 
 def git(cwd, *args):
@@ -79,6 +82,35 @@ class SourceTests(unittest.TestCase):
             with self.subTest(filename=filename):
                 entries = {"readme.md": 20, "index.js": 400, "lib/core.js": 100, filename: 200}
                 self.assertIn(("tests", filename), sources._choose_git(entries))
+
+    def test_init_freezes_git_selection_and_preserves_existing_config(self):
+        cfg_path = self.root / "configs" / "camera.json"
+        with redirect_stdout(io.StringIO()):
+            self.assertEqual(cli.main(["-c", str(cfg_path), "init", str(self.repo)]), 0)
+        cfg, base, root = cli.load_config(cfg_path)
+        self.assertEqual(cfg["source"]["ref"], self.first)
+        self.assertEqual(cfg["source"]["files"]["entry"], "src/main.py")
+        self.assertEqual(root, base / "camera-wiki")
+        self.assertEqual(sources.collect(cfg, base, self.root / "cache")["revision"], self.first)
+        with self.assertRaisesRegex(ValueError, "既に存在"):
+            cli.init_config(cfg_path, str(self.repo), "HEAD", "claude")
+
+    def test_library_demo_and_named_test_beat_helper(self):
+        entries = dict.fromkeys(["README.md", "vision.c", "aux.c", "example/vision_demo.c",
+                                 "example/other_demo.c", "test/getline.c", "test/test_detect.c"], 1)
+        self.assertEqual(dict(sources._choose_git(entries, "vision")), {
+            "readme": "README.md", "entry": "example/vision_demo.c",
+            "core": "vision.c", "tests": "test/test_detect.c"})
+
+    def test_declared_entries_point_to_library_implementation(self):
+        for manifest, target, data in [
+            ("package.json", "lib/public.js", json.dumps({"exports": {".": {"import": "./lib/public.js"}}})),
+            ("pyproject.toml", "src/camera/__init__.py", '[project.scripts]\ncam = "camera:main"'),
+        ]:
+            entries = dict.fromkeys([manifest, target, "main.py"], 100)
+            with self.subTest(manifest=manifest):
+                self.assertEqual(dict(sources._choose_git(entries, "demo", lambda _: data.encode())),
+                                 {"entry": manifest, "core": target})
 
     def test_remote_fetch_resolves_branch_default_head_and_tag_again(self):
         # Exercise the actual fetch/refspec logic against an offline Git fixture.

@@ -58,6 +58,19 @@ wiki-from-repo -c examples/p-limit.json build
 wiki-from-repo -c examples/p-limit.json ask --save 'concurrency: 1、rejectOnClear: true で1件実行中・2件待機中に clearQueue() を呼ぶと、それぞれどうなりますか？'
 ```
 
+## URLだけで設定を作る
+
+`wiki-from-repo init https://github.com/OWNER/REPO` は、リポジトリの現在のHEADをコミットSHAに固定し、README・入口・主要処理・テストの候補を抽出して `wiki.json` に書き出します。モデル呼び出しは不要です。生成されたファイルを編集してから `wiki-from-repo build` を実行できます。
+
+AprilTagの例です。タグとClaudeの指定は任意です。既存の設定ファイルは上書きしません。
+
+```sh
+wiki-from-repo -c apriltag-auto.json init https://github.com/AprilRobotics/apriltag --ref v3.4.5 --provider claude
+wiki-from-repo -c apriltag-auto.json build
+```
+
+[生成済みの設定例](examples/apriltag-auto.json)。名前・ディレクトリ構成のほか、対応するNode.jsやPythonのパッケージでは宣言された入口も手掛かりにします。ライブラリでは利用例を入口として選ぶことがあります。各役割につき最大1件を提案し、候補がない役割は端末に「候補なし」と表示します。特定機能に絞りたい場合や出典を追加したい場合は `source.files` を編集できます。
+
 ## 自分の原資料を指定する
 
 **Gitリポジトリ。** [設定例](examples/pretty-bytes.json)をコピーし、`source.location` にGitHubのHTTPS URLまたは手元のリポジトリのパスを指定します。`ref` にはSHA・タグ・ブランチを指定できます。省略時はビルド時のHEADを解決し、原資料の読み出しから引用まで同じコミットを使います。ローカルの未コミット変更は対象外です。

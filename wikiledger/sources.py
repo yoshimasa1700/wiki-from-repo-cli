@@ -1,6 +1,7 @@
 """Read a bounded collection of documents or files from one immutable Git commit."""
 
 import hashlib
+import json
 import os
 import re
 import subprocess
@@ -159,38 +160,82 @@ def _is_doc(p):
     return p.suffix.lower() in _DOC_SUFFIXES or p.name.lower() == "readme"
 
 
-def _is_test(p):
+def _test_name(p):
     name = p.stem.lower()
-    return (bool(set(part.lower() for part in p.parts[:-1]) & {"test", "tests", "spec", "__tests__"})
-            or name in {"test", "tests", "spec", "specs"}
+    return (name in {"test", "tests", "spec", "specs"}
             or name.startswith(("test_", "spec_")) or name.endswith(("_test", "_spec", ".test", ".spec", "tests"))
             or (p.suffix.lower() in {".java", ".cs", ".kt"} and name.endswith("test")))
+
+
+def _is_test(p):
+    return _test_name(p) or any(part.lower() in {"test", "tests", "spec", "__tests__"} for part in p.parts[:-1])
 
 
 def _visible(p):
     return not any(part.startswith(".") or part in _IGNORED for part in p.parts)
 
 
-def _choose_git(entries):
-    paths = [PurePosixPath(s) for s in entries if _visible(PurePosixPath(s))]
+def _choose_git(entries, name="", read=None):
+    paths = [PurePosixPath(s) for s, size in entries.items() if 0 < size <= _MAX_FILE and _visible(PurePosixPath(s))]
     paths.sort(key=lambda p: (len(p.parts), str(p).lower(), str(p)))
     readmes = [p for p in paths if _is_doc(p) and p.stem.lower() == "readme"]
     code = [p for p in paths if p.suffix.lower() in _CODE_SUFFIXES]
     tests = [p for p in code if _is_test(p)]
+    tests.sort(key=lambda p: not _test_name(p))
     test_paths = set(tests)
     implementation = [p for p in code if p not in test_paths]
     entries_by_name = [
         p for p in implementation if p.stem.lower() in _ENTRY or "bin" in p.parts[:-1]
     ]
     entries_by_name.sort(key=lambda p: _ENTRY.index(p.stem.lower()) if p.stem.lower() in _ENTRY else len(_ENTRY))
+    # Many libraries expose their normal usage through a runnable demo.
+    examples = [p for p in implementation
+                if any(part.lower() in {"example", "examples", "demo", "demos"} for part in p.parts[:-1])]
+    examples.sort(key=lambda p: (name.lower() not in p.stem.lower(), "demo" not in p.stem.lower()))
+    if not entries_by_name:
+        entries_by_name = examples
+
+    # For a package with a declared entry, cite the declaration and its target.
+    declared_core = None
+    if read and 0 < entries.get("package.json", 0) <= 128 * 1024:
+        try:
+            package = json.loads(read("package.json"))
+        except (ValueError, UnicodeError):
+            package = None
+        if isinstance(package, dict):
+            exports = package.get("exports")
+            if isinstance(exports, dict):
+                exports = exports.get(".", exports)
+            if isinstance(exports, dict):
+                exports = exports.get("import") or exports.get("default") or exports.get("require")
+            for target in (exports, package.get("main"), package.get("module")):
+                if isinstance(target, str) and PurePosixPath(target) in implementation:
+                    declared_core = PurePosixPath(target)
+                    entries_by_name = [PurePosixPath("package.json")]
+                    break
+    if not declared_core and read and 0 < entries.get("pyproject.toml", 0) <= 128 * 1024:
+        metadata = read("pyproject.toml").decode("utf-8", errors="replace")
+        scripts = re.search(r"(?m)^\[project\.scripts\][^\n]*\n([^\[]*)", metadata)
+        if scripts:
+            # Resolve standard module:function console scripts in flat and src layouts.
+            for module in re.findall(r"""=\s*["']([\w.]+):""", scripts[1]):
+                base = module.replace(".", "/")
+                targets = [PurePosixPath(prefix + base + suffix)
+                           for prefix in ("src/", "") for suffix in (".py", "/__init__.py")]
+                declared_core = next((p for p in targets if p in implementation), None)
+                if declared_core:
+                    entries_by_name = [PurePosixPath("pyproject.toml")]
+                    break
     selected = []
     for role, candidates in [("readme", readmes), ("entry", entries_by_name)]:
         if candidates:
             selected.append((role, str(candidates[0])))
     used = {p for _, p in selected}
     core = [p for p in implementation if str(p) not in used
-            and p.stem.lower() not in {"__init__", "setup", "conf", "config", "conftest"}]
+            and (p == declared_core or p.stem.lower() not in {"__init__", "setup", "conf", "config", "conftest"})]
     core.sort(key=lambda p: (
+        p != declared_core,
+        p.stem.lower() != name.lower(),
         p.stem.lower() not in {"core", "engine", "pipeline", "lib", "processor"},
         bool(set(p.parts[:-1]) & {"examples", "demo", "scripts", "docs"}),
     ))
@@ -279,7 +324,7 @@ def collect(config: dict, config_dir: Path, state: Path) -> dict:
             web_url = web_url or remote
             entries = _git_files(repo, rev)
             if selected is None:
-                selected = _choose_git(entries)
+                selected = _choose_git(entries, name, lambda p: _git(["show", f"{rev}:{p}"], repo))
 
             def git_size(path):
                 if path not in entries:

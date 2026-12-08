@@ -1,0 +1,18 @@
+{
+  "source": {
+    "type": "git",
+    "location": "https://github.com/AprilRobotics/apriltag",
+    "ref": "94be783968e5091bcc9972c72c84fd63efce2935",
+    "files": {
+      "readme": "README.md",
+      "core": "apriltag.c",
+      "entry": "example/apriltag_demo.c",
+      "tests": "test/test_detection.c"
+    }
+  },
+  "output": "./apriltag-auto-wiki",
+  "language": "日本語",
+  "model": {
+    "provider": "claude"
+  }
+}

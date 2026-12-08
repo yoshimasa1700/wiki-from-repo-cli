@@ -1,11 +1,39 @@
 """Command line entry point."""
 import argparse
 import json
+import os
 import re
 import sys
+import tempfile
 from pathlib import Path
 
-from . import ledger
+from . import ledger, sources
+
+
+def init_config(destination, repository, ref, provider):
+    destination = destination.expanduser()
+    destination = destination.parent.resolve() / destination.name
+    if os.path.lexists(destination):
+        raise ValueError(f"設定ファイルは既に存在します: {destination}")
+    location = repository
+    if "://" not in location and not location.startswith("git@"):
+        location = os.path.relpath(Path(location).expanduser().resolve(), destination.parent)
+    source = {"type": "git", "location": location, "ref": ref}
+    with tempfile.TemporaryDirectory() as state:
+        snapshot = sources.collect({"source": source}, destination.parent, Path(state))
+    source["ref"] = snapshot["revision"]
+    source["files"] = {f["role"]: f["path"] for f in snapshot["files"]}
+    output_name = snapshot["name"] if destination.stem == "wiki" else destination.stem
+    cfg = {"source": source, "output": "./" + output_name + "-wiki",
+           "language": "日本語", "model": {"provider": provider}}
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=destination.parent) as staging:
+        draft = Path(staging) / "wiki.json"
+        draft.write_text(json.dumps(cfg, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        os.link(draft, destination)  # Publish a complete file without replacing an existing one.
+    print(f"{destination}  ({source['ref']})")
+    for role in ("readme", "entry", "core", "tests"):
+        print(f"  {role}: {source['files'].get(role, '候補なし')}")
 
 
 def load_config(path):
@@ -44,6 +72,10 @@ def main(argv=None):
     parser = argparse.ArgumentParser(prog="wiki-from-repo", description="原資料から出典付きのMarkdown Wikiを作る")
     parser.add_argument("-c", "--config", type=Path, default=Path("wiki.json"), help="JSON設定ファイル")
     commands = parser.add_subparsers(dest="action", required=True)
+    init = commands.add_parser("init", help="リポジトリから原資料を選び、設定ファイルを生成")
+    init.add_argument("repository", help="GitHubのHTTPS URLまたはローカルリポジトリ")
+    init.add_argument("--ref", default="HEAD", help="対象ブランチ、タグ、コミット")
+    init.add_argument("--provider", choices=("codex", "claude"), default="codex")
     build = commands.add_parser("build", help="原資料を取り込み、概要と目次を生成")
     build.add_argument("--refresh", action="store_true", help="同じ版の概要を生成し直す")
     ask = commands.add_parser("ask", help="現行のWikiと原資料に質問（引数省略で対話）")
@@ -52,6 +84,9 @@ def main(argv=None):
     commands.add_parser("lint", help="原資料のハッシュと現行版の目次を点検")
     args = parser.parse_args(argv)
     try:
+        if args.action == "init":
+            init_config(args.config, args.repository, args.ref, args.provider)
+            return 0
         config, base, root = load_config(args.config)
         if args.action == "build":
             overview = ledger.build(config, base, root, args.refresh)
