@@ -76,10 +76,18 @@ In overview mode for a repository, explain purpose, inputs, real entry point,
 main processing flow, outputs, and evidence of tests as supported. Trace actual
 implementation where available. In overview mode for documents, explain the
 substantive themes, decisions, or findings. Group related facts under short useful
-headings. Omit unsupported tangents. Combine details where appropriate."""
+headings. Omit unsupported tangents. Combine details where appropriate.
+In revise mode, the wiki field contains the current overview and the saved answer.
+Use the question to identify what a future reader needs explained in the overview.
+Return only new, durable explanatory paragraphs verified against the source snippets.
+Integrate them by using the exact heading of the most relevant existing overview section.
+Only use a new descriptive heading when the topic has no suitable section. Write for
+a reader who has never seen the question. Avoid conversational answers, repeated facts,
+and remarks about this editing task. Return an empty paragraphs array if the overview
+already covers the point or the sources do not support an improvement."""
 
 
-def _paragraphs(raw, known_ids):
+def _paragraphs(raw, known_ids, allow_empty=False):
     try:
         obj = json.loads(raw)
     except (ValueError, TypeError, RecursionError):
@@ -87,7 +95,7 @@ def _paragraphs(raw, known_ids):
     if not isinstance(obj, dict) or set(obj) != {"paragraphs"}:
         raise ModelError("モデルの出力に paragraphs が必要です。")
     rows = obj["paragraphs"]
-    if not isinstance(rows, list) or not rows:
+    if not isinstance(rows, list) or (not rows and not allow_empty):
         raise ModelError("モデルが段落を返しませんでした。")
     result = []
     for row in rows:
@@ -271,8 +279,8 @@ def _http(config, payload, model, timeout):
 
 def synthesize(config: dict, mode: str, snippets: list, question: str = "", wiki: str = "") -> list:
     """Synthesize grounded overview or Q&A paragraphs; raise ModelError on backend errors."""
-    if mode not in ("overview", "ask") or (mode == "ask" and not question.strip()):
-        raise ModelError("overviewまたは質問を指定したaskを選択してください。")
+    if mode not in ("overview", "ask", "revise") or (mode != "overview" and not question.strip()):
+        raise ModelError("overview、または質問を指定したask・reviseを選択してください。")
     backend = config.get("backend", "codex")
     if backend not in ("codex", "claude", "openai-compatible"):
         raise ModelError("backendはcodex、claude、openai-compatibleのいずれかです。")
@@ -300,4 +308,4 @@ def synthesize(config: dict, mode: str, snippets: list, question: str = "", wiki
     else:
         runner = _claude if backend == "claude" else _codex
         raw = runner(payload, model, timeout)
-    return _paragraphs(raw, ids)
+    return _paragraphs(raw, ids, allow_empty=mode == "revise")

@@ -61,7 +61,7 @@ class LedgerTest(unittest.TestCase):
             self.assertEqual(self.ask()[1], page)
             self.assertEqual(overview.read_text().count(f"[撮影距離は？](qa/{page.name})"), 1)
             self.assertTrue(overview.read_text().endswith("手書きのメモ\n"))
-            self.assertEqual(llm.call_count, 2)
+            self.assertEqual(llm.call_count, 3)
             self.file.write_text("改訂後の撮影距離は3 m。\n")
             revised = self.build()
             self.assertNotIn("この版のQ&A", revised.read_text())
@@ -76,7 +76,56 @@ class LedgerTest(unittest.TestCase):
             self.assertIn("保存Q&A 1", ledger.lint(self.cfg, self.base, self.root))
             self.cfg["language"] = "English"
             self.ask()
-            self.assertEqual(llm.call_count, 5)
+            self.assertEqual(llm.call_count, 8)
+
+    def test_editorial_paragraph_from_legacy_answer_survives_refresh(self):
+        self.file.write_text("撮影距離は2 m。基準面はレンズ前面。\n")
+
+        def synthesize(cfg, mode, sources, **kwargs):
+            if mode == "revise":
+                context = json.loads(kwargs["wiki"])
+                self.assertIn("2 m", context["overview"])
+                self.assertIn("レンズ前面です", context["answer"])
+            body = {"overview": "距離は2 m。", "ask": "レンズ前面です。",
+                    "revise": "距離の基準面はレンズ前面に置く。"}[mode]
+            return [{"heading": "条件", "text": body, "citations": ["S1"]}]
+
+        with patch.object(model, "synthesize", side_effect=synthesize) as llm:
+            overview = self.build()
+            original = overview.read_bytes()
+            answer, _ = self.ask(save=False)
+            self.assertEqual(overview.read_bytes(), original)
+            qa_dir = overview.parent / "qa"
+            qa_dir.mkdir()
+            page = qa_dir / (ledger.digest("撮影距離は？") + ".md")
+            page.write_text(answer)
+            with patch.object(model, "synthesize", side_effect=model.ModelError("offline")):
+                with self.assertRaises(model.ModelError):
+                    self.ask()
+            self.assertEqual(overview.read_bytes(), original)
+            self.ask()
+            self.assertEqual(llm.call_count, 3)
+            improved = overview.read_text()
+            self.assertEqual(improved.count("## 条件"), 1)
+            self.assertIn("距離の基準面はレンズ前面に置く。", improved.split(ledger.QA_START)[0])
+            self.assertNotIn("レンズ前面です。", improved)
+            self.assertEqual(page.read_text(), answer)
+            self.assertIn("保存Q&A 1", ledger.lint(self.cfg, self.base, self.root))
+            self.ask()
+            self.assertEqual(llm.call_count, 3)
+            self.assertEqual(overview.read_text(), improved)
+            ledger.build(self.cfg, self.base, self.root, refresh=True)
+            self.assertEqual(overview.read_text(), improved)
+
+    def test_revision_with_no_new_evidence_only_indexes_answer(self):
+        with patch.object(model, "synthesize", side_effect=self.respond):
+            overview = self.build()
+            original = overview.read_text()
+        with patch.object(model, "synthesize", side_effect=[
+                [{"heading": "条件", "text": "回答", "citations": ["S1"]}], []]):
+            _, page = self.ask()
+        self.assertTrue(page.exists())
+        self.assertEqual(original.strip(), overview.read_text().partition(ledger.QA_START)[0].strip())
 
     def test_failed_build_preserves_published_page_and_tamper_is_detected(self):
         with patch.object(model, "synthesize", side_effect=self.respond):

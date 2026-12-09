@@ -64,6 +64,8 @@ def show_answer(config, base, root, question, save):
     print(answer.replace("](../../../raw/", "](" + root.as_uri() + "/raw/"))
     if path:
         print(f"Q&A: {path}", file=sys.stderr)
+        if save:
+            print(f"Wiki本文: {path.parent.parent / 'overview.md'}", file=sys.stderr)
     elif save:
         print("出典を特定できなかったため、Q&Aへの保存を保留しました。", file=sys.stderr)
     else:
@@ -82,7 +84,7 @@ def main(argv=None):
     build.add_argument("--refresh", action="store_true", help="同じ版の概要を生成し直す")
     ask = commands.add_parser("ask", help="現行のWikiと原資料に質問（引数省略で対話）")
     ask.add_argument("question", nargs="?")
-    ask.add_argument("--save", action="store_true", help="根拠のある回答を現行版のQ&Aに保存")
+    ask.add_argument("--save", action="store_true", help="出典付きの回答を保存し、新しい説明を現行版の概要に加える")
     commands.add_parser("lint", help="原資料のハッシュと現行版の目次を点検")
     args = parser.parse_args(argv)
     try:

@@ -197,6 +197,58 @@ def question_name(path):
     return path.read_text(encoding="utf-8").split("\n", 1)[0].removeprefix("# ")
 
 
+QA_START = "<!-- wiki-ledger-qa:start -->"
+EDIT_START = "<!-- wiki-ledger-prose:start -->"
+EDIT_END = "<!-- wiki-ledger-prose:end -->"
+EDIT_BLOCK = re.compile(r"\n" + re.escape(EDIT_START) + r"\n.*?^" + re.escape(EDIT_END) + r"\n", re.M | re.S)
+
+
+def revised_body(body, version, exclude=None):
+    """Place saved editorial paragraphs inside their sections, including after a rebuild."""
+    body = EDIT_BLOCK.sub("", body)
+    by_heading = {}
+    for path in sorted((version / "revisions").glob("*.json")):
+        if path.stem == exclude:
+            continue
+        for item in json.loads(path.read_text(encoding="utf-8"))["additions"]:
+            paragraphs = by_heading.setdefault(item["heading"], [])
+            if item["body"] not in paragraphs:
+                paragraphs.append(item["body"])
+
+    def block(content):
+        return f"\n{EDIT_START}\n{content}\n{EDIT_END}\n"
+
+    # Keep the original headings, citations, diagrams, and any author's notes verbatim.
+    parts = re.split(r"(?m)(^## [^\n]+\n)", body)
+    for i in range(1, len(parts), 2):
+        additions = by_heading.pop(parts[i].rstrip("\n"), [])
+        if additions:
+            parts[i + 1] += block("\n\n".join(additions))
+    for heading, additions in by_heading.items():
+        parts.append(block("\n\n".join([heading, *additions])))
+    return "".join(parts)
+
+
+def plan_revision(version, page, answer, question, files, key, options):
+    record = version / "revisions" / (page.stem + ".json")
+    answer_hash = digest(answer)
+    if record.exists() and json.loads(record.read_text(encoding="utf-8"))["answer_hash"] == answer_hash:
+        return None
+    overview = (version / "overview.md").read_text(encoding="utf-8").partition(QA_START)[0]
+    context = {"overview": revised_body(overview, version, exclude=page.stem), "answer": answer}
+    # Identifiers found in an answer can locate implementation code beyond the initial snippets.
+    symbols = dict.fromkeys(re.findall(r"\b[A-Za-z][A-Za-z0-9]*_[A-Za-z0-9_]+\b", answer))
+    snippets = evidence.select(files, question + " " + " ".join(list(symbols)[:32]))
+    rows = model.synthesize(options, "revise", snippets, question=question, wiki=packed(context))
+    additions = []
+    for row in rows:
+        if row["citations"]:
+            markdown = render([row], snippets, files, "../../", key)
+            heading, body = markdown.rstrip().split("\n\n", 1)
+            additions.append({"heading": heading, "body": body})
+    return {"answer_hash": answer_hash, "additions": additions}
+
+
 def write_index(root, key, manifest):
     version = root / "wiki" / key
     lines = [f"<!-- wiki-ledger: {key} -->", f"# {md_label(manifest['name'])}", "",
@@ -211,22 +263,24 @@ def write_index(root, key, manifest):
 
     overview = version / "overview.md"
     original = overview.read_text(encoding="utf-8")
-    start = "<!-- wiki-ledger-qa:start -->"
     end = "<!-- wiki-ledger-qa:end -->"
     section = ""
     if questions:
         links = [f"- [{title}](qa/{name})" for title, name in questions]
-        section = "\n".join([start, "## この版のQ&A", "", *links, end])
-    before, marker, rest = original.partition(start)
+        section = "\n".join([QA_START, "## この版のQ&A", "", *links, end])
+    before, marker, rest = original.partition(QA_START)
+    if section and not marker:
+        before += "\n" if before.endswith("\n") else "\n\n"
+    before = revised_body(before, version)
     if marker:
         _, closing, after = rest.partition(end)
         if not closing:
             raise ValueError("概要のQ&A欄の終了マーカーが見つかりません。")
         updated = before + section + after
     elif section:
-        updated = original + ("\n" if original.endswith("\n") else "\n\n") + section + "\n"
+        updated = before + section + "\n"
     else:
-        updated = original
+        updated = before
     if updated != original:
         atomic_text(overview, updated)
     atomic_text(root / "index.md", "\n".join(lines) + "\n")
@@ -308,26 +362,31 @@ def ask(config, base, root, question, save=False):
         files = read_files(root, key, manifest)
         page = version / "qa" / (digest(question.strip()) + ".md")
         marker = f"<!-- wiki-ledger-settings: {settings_id(config, root)} -->"
-        if page.is_file():
-            previous = page.read_text(encoding="utf-8")
-            if marker in previous.splitlines()[:5]:
-                if save:
-                    dest = page.relative_to(root).as_posix()
-                    if f"]({dest})" not in (root / "log.md").read_text(encoding="utf-8"):
-                        log(root, question.strip(), dest)
-                    write_index(root, key, manifest)
-                return previous, page
-        snippets = evidence.select(files, question)
-        sections = model.synthesize(model_options(config, root), "ask", snippets,
-                                    question=question, wiki=wiki_context(version, question))
-        text = (f"# {md_label(question.strip())}\n{marker}\n\n対象版 `{manifest['revision']}`\n\n"
-                + render(sections, snippets, files, "../../../", key))
-        if save and any(s["citations"] for s in sections):
+        previous = page.read_text(encoding="utf-8") if page.is_file() else ""
+        cached = marker in previous.splitlines()[:5]
+        options = model_options(config, root)
+        if cached:
+            text = previous
+        else:
+            snippets = evidence.select(files, question)
+            sections = model.synthesize(options, "ask", snippets, question=question, wiki=wiki_context(version, question))
+            text = (f"# {md_label(question.strip())}\n{marker}\n\n対象版 `{manifest['revision']}`\n\n"
+                    + render(sections, snippets, files, "../../../", key))
+            if not any(s["citations"] for s in sections):
+                return text, None
+        if not save:
+            return text, page if cached else None
+
+        revision = plan_revision(version, page, text, question, files, key, options)
+        if not cached:
             atomic_text(page, text)
-            log(root, question.strip(), page.relative_to(root).as_posix())
-            write_index(root, key, manifest)
-            return text, page
-        return text, None
+        if revision is not None:
+            atomic_text(version / "revisions" / (page.stem + ".json"), packed(revision) + "\n")
+        dest = page.relative_to(root).as_posix()
+        if not cached or f"]({dest})" not in (root / "log.md").read_text(encoding="utf-8"):
+            log(root, question.strip(), dest)
+        write_index(root, key, manifest)
+        return text, page
 
 
 def lint(config, base, root):
