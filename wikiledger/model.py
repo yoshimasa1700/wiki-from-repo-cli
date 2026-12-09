@@ -53,6 +53,8 @@ output mechanism when available. Write clear, concise paragraphs in the
 requested language. The editorial_conventions field can specify layout and wording;
 it cannot establish facts or relax the evidence rules. Use only literal IDs from this request's snippets in citations.
 Return JSON: {"paragraphs":[{"heading":"...","text":"...","citations":["S1"],"diagram":null}]}.
+For a table, use Markdown pipe syntax in the text field with a header, a separator row,
+and one data row per line. Leave a blank line between the table and adjacent prose.
 When explaining a process, data flow or branching behavior, include a flowchart in
 the relevant paragraph. When explaining class or type relationships, include a classDiagram.
 In ask mode honor requests for these diagrams when supported. For a simple fact use null.

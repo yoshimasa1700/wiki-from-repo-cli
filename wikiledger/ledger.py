@@ -135,19 +135,23 @@ def read_files(root, key, manifest):
     return files
 
 
+def escape_markdown(text):
+    return re.sub(r"([\\\[\]<>])", r"\\\1", text)
+
+
 def md_label(text):
-    return re.sub(r"([\\\[\]<>])", r"\\\1", str(text).replace("\n", " "))
+    return escape_markdown(str(text).replace("\n", " "))
 
 
 def md_body(text):
-    text = text.replace("\n", " ")
-    # A code span closes at a run of exactly as many backticks as opened it.
+    text = text.replace("\r\n", "\n").replace("\r", "\n")
+    # Keep inline code and escaped table-cell pipes verbatim.
     pieces = []
     end = 0
-    for span in re.finditer(r"(?<!`)(`+)(?!`).*?(?<!`)\1(?!`)", text):
-        pieces.extend((md_label(text[end:span.start()]), span[0]))
+    for span in re.finditer(r"(?<!`)(`+)(?!`).*?(?<!`)\1(?!`)|\\\|", text):
+        pieces.extend((escape_markdown(text[end:span.start()]), span[0]))
         end = span.end()
-    pieces.append(md_label(text[end:]))
+    pieces.append(escape_markdown(text[end:]))
     return "".join(pieces)
 
 

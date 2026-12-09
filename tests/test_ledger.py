@@ -40,6 +40,14 @@ class LedgerTest(unittest.TestCase):
         self.assertIn(expected, result)
         self.assertIn(r"[example\[1\].md L1–1](raw/key/files/example%5B1%5D.md#L1)", result)
 
+    def test_render_keeps_table_rows_and_escaped_cell_pipes(self):
+        table = "| 名前 | 用途 |\n| --- | --- |\n| `nthreads` | A \\| B |"
+        section = {"heading": "設定", "text": "導入。\n\n" + table + "\n\n補足。",
+                   "citations": ["S1"]}
+        result = ledger.render([section], [{"id": "S1", "path": "config.h", "start": 1, "end": 1}],
+                               [{"path": "config.h"}], "../../", "key")
+        self.assertIn("導入。\n\n" + table + "\n\n補足。\n\n[config.h L1–1]", result)
+
     def test_revision_switch_keeps_old_qa_and_reuses_current_overview(self):
         with patch.object(model, "synthesize", side_effect=self.respond) as llm:
             overview = self.build()
