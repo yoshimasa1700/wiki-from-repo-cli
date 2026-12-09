@@ -1,0 +1,16 @@
+{
+  "id": "wiki-from-repo-discord",
+  "name": "Wiki from Repo for Discord",
+  "description": "Ask a configured wiki or save a source-backed answer from Discord.",
+  "activation": { "onStartup": true },
+  "commandAliases": [{ "name": "wiki", "kind": "runtime-slash" }],
+  "configSchema": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "executable": { "type": "string", "minLength": 1 },
+      "backendBinDirs": { "type": "array", "items": { "type": "string" } },
+      "wikis": { "type": "object", "additionalProperties": { "type": "string", "minLength": 1 } }
+    }
+  }
+}

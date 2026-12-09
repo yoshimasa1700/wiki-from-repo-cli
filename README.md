@@ -2,7 +2,7 @@
 
 Gitリポジトリや文書フォルダから、出典付きのMarkdown Wikiを作るCLIです。コードの場合はコミットを一つに固定し、README・起動の入口・主要処理・テストを根拠に「何を入力し、どこを通り、何が出るか」を1ページにまとめます。生成後は端末から質問でき、残したい回答をその版のWikiに追加できます。
 
-[生成したWikiの例](examples/output/pretty-bytes/overview.md) · [質問と回答の例](examples/output/pretty-bytes/qa.md)
+[生成したWikiの例](examples/output/pretty-bytes/overview.md) · [質問と回答の例](examples/output/pretty-bytes/qa.md) · [Discordから質問・保存する](integrations/openclaw/README.md)
 
 ## まず試す
 
