@@ -1,0 +1,35 @@
+{
+  "source": {
+    "type": "git",
+    "location": "..",
+    "ref": "HEAD",
+    "files": {
+      "readme": "README.md",
+      "entry": [
+        "pyproject.toml",
+        "wikiledger/cli.py"
+      ],
+      "core": [
+        "wikiledger/ledger.py",
+        "wikiledger/sources.py",
+        "wikiledger/evidence.py",
+        "wikiledger/model.py",
+        "wikiledger/diagrams.py"
+      ],
+      "tests": [
+        "tests/test_ledger.py",
+        "tests/test_sources.py",
+        "tests/test_evidence.py",
+        "tests/test_model.py",
+        "tests/test_diagrams.py"
+      ]
+    }
+  },
+  "output": "./wiki-from-repo-cli-wiki",
+  "language": "日本語",
+  "model": {
+    "provider": "claude",
+    "name": "sonnet",
+    "timeout": 180
+  }
+}

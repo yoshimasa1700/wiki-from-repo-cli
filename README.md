@@ -103,7 +103,7 @@ wiki-from-repo -c examples/documents.json ask "撮影距離は何mですか？"
 
 ## Mermaidで処理や型の関係を読む
 
-[AprilTag v3.4.5のフローチャートとクラス図](examples/output/apriltag/diagrams.md)
+[内部アルゴリズムの質問を反映したAprilTagの概要](examples/output/apriltag/overview.md#主要な処理と調整) · [AprilTag v3.4.5のフローチャートとクラス図](examples/output/apriltag/diagrams.md)
 
 概要（`build`）と質問への回答（`ask`）は、処理順・分岐を説明するときにはフローチャート、クラスや構造体の関係を説明するときにはクラス図をMarkdownに埋め込みます。図の下の出典リンクで、矢印の意味を原資料と照合できます。単純な値など、文章だけで十分な質問には図を省きます。
 
